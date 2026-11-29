@@ -51,7 +51,6 @@ const Chat = ({ socket }) => {
   const [onlineUsers, setOnlineUsers] = useState([]);
 
   // State for pagination and scrolling
-  const [page, setPage] = useState(0);
   const [hasMoreMessages, setHasMoreMessages] = useState(true);
   const messagesLimit = 20; // Define how many messages to fetch at a time
   const [initialLoadComplete, setInitialLoadComplete] = useState(false);
@@ -262,8 +261,8 @@ const Chat = ({ socket }) => {
 
   // --- Message Fetching & Pagination Logic ---
 
-  // Function to fetch messages from the backend with pagination
-  const fetchMessages = useCallback(async (currentPage, isInitialFetch = false) => {
+  // Function to fetch messages from the backend with cursor-based pagination
+  const fetchMessages = useCallback(async (before = null, isInitialFetch = false) => {
     if (loadingRef.current || !selectedUser) return;
     
     if (!isInitialFetch && messagesContainerRef.current) {
@@ -273,17 +272,17 @@ const Chat = ({ socket }) => {
     loadingRef.current = true;
 
     try {
-      const skip = currentPage * messagesLimit;
-      const res = await axios.get(
-        `${BASE_URL}/chat/message/read/${selectedUser._id}?skip=${skip}&limit=${messagesLimit}`,
-        {
-          headers: {
-            'Authorization': `Bearer ${localStorage.getItem('chat-token')}`
-          },
-          // Pass the abort signal to the request
-          signal: abortControllerRef.current.signal,
-        }
-      );
+      const url = before
+        ? `${BASE_URL}/chat/message/read/${selectedUser._id}?before=${encodeURIComponent(before)}&limit=${messagesLimit}`
+        : `${BASE_URL}/chat/message/read/${selectedUser._id}?limit=${messagesLimit}`;
+
+      const res = await axios.get(url, {
+        headers: {
+          'Authorization': `Bearer ${localStorage.getItem('chat-token')}`
+        },
+        // Pass the abort signal to the request
+        signal: abortControllerRef.current.signal,
+      });
       
       const newMessages = res.data;
       
@@ -332,13 +331,12 @@ const Chat = ({ socket }) => {
 
       // Clear messages and reset state immediately on new user selection
       setMessages([]);
-      setPage(0);
       setHasMoreMessages(true);
       setInitialLoadComplete(false);
       setIsFetchingInitialMessages(true);
       
-      // Fetch messages for the newly selected user
-      fetchMessages(0, true);
+      // Fetch latest messages for the newly selected user
+      fetchMessages(null, true);
     }
 
     // Cleanup function to abort the request if the component unmounts or selectedUser changes
@@ -356,9 +354,9 @@ const Chat = ({ socket }) => {
     }
   }, [initialLoadComplete]);
 
-  // Effect to observe the top of the chat window for pagination
+  // Effect to observe the top of the chat window for cursor-based pagination
   useEffect(() => {
-    if (!initialLoadComplete || !topMessageRef.current || !hasMoreMessages) {
+    if (!initialLoadComplete || !topMessageRef.current || !hasMoreMessages || messages.length === 0) {
       return;
     }
 
@@ -366,9 +364,10 @@ const Chat = ({ socket }) => {
         observer.current.disconnect();
     }
     
+    const oldestTimestamp = messages[0]?.createdAt;
     observer.current = new IntersectionObserver(([entry]) => {
-      if (entry.isIntersecting && !loadingRef.current && hasMoreMessages) {
-        setPage(prevPage => prevPage + 1);
+      if (entry.isIntersecting && !loadingRef.current && hasMoreMessages && oldestTimestamp) {
+        fetchMessages(oldestTimestamp, false);
       }
     }, {
       root: messagesContainerRef.current,
@@ -382,14 +381,7 @@ const Chat = ({ socket }) => {
         observer.current.disconnect();
       }
     };
-  }, [initialLoadComplete, hasMoreMessages, messages.length]);
-
-  // Effect to fetch the next page of messages when the page state changes
-  useEffect(() => {
-    if (page > 0 && hasMoreMessages) {
-      fetchMessages(page);
-    }
-  }, [page, fetchMessages, hasMoreMessages]);
+  }, [initialLoadComplete, hasMoreMessages, messages, fetchMessages]);
 
   // Use a different effect for scrolling to keep scroll position during pagination
   useEffect(() => {
