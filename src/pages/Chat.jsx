@@ -18,15 +18,18 @@ const Chat = ({ socket }) => {
   const [currentUser, setCurrentUser] = useState(null);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
 
+  // Ensure Socket.IO connects with httpOnly cookies when entering /chat
+  useEffect(() => {
+    if (socket && !socket.connected) {
+      socket.connect();
+    }
+  }, [socket]);
+
   // Fetch current user details
   useEffect(() => {
     const fetchCurrentUser = async () => {
       try {
-        const response = await axios.get(`${BASE_URL}/chat/user/me`, {
-          headers: {
-            'Authorization': `Bearer ${localStorage.getItem('chat-token')}`
-          }
-        });
+        const response = await axios.get(`${BASE_URL}/chat/user/me`);
         if (response.data.message === 'success') {
           setCurrentUser(response.data.user);
         }
@@ -39,12 +42,18 @@ const Chat = ({ socket }) => {
     }
   }, [userId, BASE_URL]);
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    try {
+      await axios.post(`${BASE_URL}/chat/user/logout`);
+    } catch {
+      // Proceed with local cleanup even if request fails
+    }
     if (socket) {
       socket.disconnect();
     }
     window.localStorage.removeItem('chat-token');
     window.localStorage.removeItem('userId');
+    window.localStorage.removeItem('userName');
     window.location.href = '/';
   };
   const [isTyping, setIsTyping] = useState(false);
@@ -277,9 +286,6 @@ const Chat = ({ socket }) => {
         : `${BASE_URL}/chat/message/read/${selectedUser._id}?limit=${messagesLimit}`;
 
       const res = await axios.get(url, {
-        headers: {
-          'Authorization': `Bearer ${localStorage.getItem('chat-token')}`
-        },
         // Pass the abort signal to the request
         signal: abortControllerRef.current.signal,
       });
@@ -481,7 +487,6 @@ const Chat = ({ socket }) => {
           const response = await axios.post(`${BASE_URL}/chat/message/upload`, formData, {
             headers: {
               'Content-Type': 'multipart/form-data',
-              'Authorization': `Bearer ${localStorage.getItem('chat-token')}`
             }
           });
 
@@ -551,11 +556,7 @@ const Chat = ({ socket }) => {
       // Filter out immediately for responsiveness
       setMessages(prev => prev.filter(msg => msg._id !== messageId));
 
-      await axios.delete(`${BASE_URL}/chat/message/delete/${messageId}`, {
-        headers: {
-          'Authorization': `Bearer ${localStorage.getItem('chat-token')}`
-        }
-      });
+      await axios.delete(`${BASE_URL}/chat/message/delete/${messageId}`);
     } catch (err) {
       console.error("Error deleting message:", err);
     }

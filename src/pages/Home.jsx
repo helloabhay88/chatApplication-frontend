@@ -15,20 +15,13 @@ const Home = () => {
   useEffect(() => {
     const verifyUser = async () => {
       try {
-        const token = localStorage.getItem('chat-token')
-        if (!token) return
-
-        const response = await axios.get(`${import.meta.env.VITE_API_URL}/chat/user/verify`, {
-          headers: {
-            'Authorization': `Bearer ${token}`
-          }
-        })
+        const response = await axios.get(`${import.meta.env.VITE_API_URL}/chat/user/verify`)
 
         if (response.data.message === 'success') {
           navigate('/chat')
         }
-      } catch (error) {
-        console.log(error)
+      } catch {
+        // Not logged in yet
       }
     }
     verifyUser()
@@ -47,7 +40,6 @@ const Home = () => {
       clearTimeout(delay)
       setDelayMessage('')
       if (response.data.message === "success") {
-        localStorage.setItem('chat-token', response.data.token)
         localStorage.setItem('userId', response.data.user.id)
         localStorage.setItem('userName', response.data.user.name)
         navigate("/chat")

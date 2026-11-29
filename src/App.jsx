@@ -7,9 +7,8 @@ import ForgotPassword from './pages/ForgotPassword'
 import ResetPassword from './pages/ResetPassword'
 
 const socket = io.connect(import.meta.env.VITE_API_URL, {
-  auth: (cb) => {
-    cb({ token: localStorage.getItem('chat-token') });
-  }
+  withCredentials: true,
+  autoConnect: false,
 });
 function App() {
 
