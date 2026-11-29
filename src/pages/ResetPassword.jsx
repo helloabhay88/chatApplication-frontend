@@ -1,5 +1,5 @@
 import axios from 'axios'
-import React, { useEffect, useState } from 'react'
+import React, { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { FiEye, FiEyeOff } from 'react-icons/fi';
 import { ClipLoader } from 'react-spinners'
@@ -10,8 +10,7 @@ const ResetPassword = () => {
     const [confirmpassword, setConfirmpassword] = useState('')
     const [showPassword, setShowPassword] = useState(false)
     const [loading, setLoading] = useState(false)
-    const [delayMessage, setDelayMessage] = useState('');
-    const [invalidPassword, setInvalidPassword] = useState(false);
+    const [delayMessage] = useState('');
     const {id}=useParams();
     const {token}=useParams();
 

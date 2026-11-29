@@ -5,10 +5,10 @@ import { FiX, FiUser, FiSliders, FiLogOut, FiCamera, FiTrash2 } from 'react-icon
 const SettingsModal = ({ isOpen, onClose, handleLogout, onProfileUpdate, currentUser }) => {
   const [activeTab, setActiveTab] = useState('profile');
   const [name, setName] = useState('');
-  const [selectedFile, setSelectedFile] = useState(null);
+  const [_selectedFile, setSelectedFile] = useState(null);
   const [previewUrl, setPreviewUrl] = useState('');
   const [loading, setLoading] = useState(false);
-  const [shouldDeletePhoto, setShouldDeletePhoto] = useState(false);
+  const [_shouldDeletePhoto, setShouldDeletePhoto] = useState(false);
   
   // Audio/Video state
   const [mics, setMics] = useState([]);
