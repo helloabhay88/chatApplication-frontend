@@ -237,7 +237,7 @@ const Chat = ({ socket }) => {
     };
     
     // This updates the 'seen' status of multiple messages in bulk.
-    const handleMessagesSeenBulk = ({ seenBy }) => {
+    const handleMessagesSeenBulk = () => {
       setMessages(prevMessages =>
         prevMessages.map(msg =>
           msg.sender === userId && !msg.seen ? { ...msg, seen: true } : msg
@@ -621,7 +621,7 @@ const Chat = ({ socket }) => {
           cameraTrack = cameraStream.getVideoTracks()[0];
           setStream(cameraStream);
           streamRef.current = cameraStream;
-        } catch (err) {
+        } catch {
           console.warn("Could not revert to camera, falling back to audio only");
           cameraStream = await navigator.mediaDevices.getUserMedia({ video: false, audio: true });
           setStream(cameraStream);
@@ -725,7 +725,7 @@ const Chat = ({ socket }) => {
         try {
           currentStream = await navigator.mediaDevices.getUserMedia({ video: false, audio: true });
           setIsVideoOff(true);
-        } catch (audioErr) {
+        } catch {
           console.warn("--> [WebRTC] Total media failure (no mic/cam or permission denied). Proceeding in receive-only mode.");
           setIsVideoOff(true);
           setIsMuted(true);
@@ -790,7 +790,7 @@ const Chat = ({ socket }) => {
         try {
           currentStream = await navigator.mediaDevices.getUserMedia({ video: false, audio: true });
           setIsVideoOff(true);
-        } catch (audioErr) {
+        } catch {
           console.warn("--> [WebRTC] Total media failure on answer. Proceeding in receive-only mode.");
           setIsVideoOff(true);
           setIsMuted(true);
@@ -983,7 +983,7 @@ const Chat = ({ socket }) => {
                     <SyncLoader color="#3B82F6" size={8} />
                   </div>
                 )}
-                {messages.map((msg, index) => (
+                {messages.map((msg) => (
                   <div key={msg._id} className={`flex w-full group ${msg.sender === userId ? 'justify-end' : 'justify-start'}`}>
                     {msg.sender === userId && (
                       <button

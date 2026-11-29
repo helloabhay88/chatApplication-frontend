@@ -1,16 +1,13 @@
 import axios from 'axios'
-import React, { useEffect, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import React, { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { FiEye, FiEyeOff } from 'react-icons/fi';
 import { ClipLoader } from 'react-spinners'
 const ForgotPassword = () => {
-  const navigate = useNavigate()
   const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
-  const [showPassword, setShowPassword] = useState(false)
   const [loading, setLoading] = useState(false)
   const [delayMessage, setDelayMessage] = useState('');
-  const [invalidPassword, setInvalidPassword]=useState(false);
+  const [_invalidPassword, setInvalidPassword]=useState(false);
   const [linkmessage,setLinkmessage]=useState(false);
 
   const handleSubmit = async (e) => {
@@ -22,11 +19,11 @@ const ForgotPassword = () => {
       delay = setTimeout(() => {
         setDelayMessage('Server is waking up... This may take up to a minute.')
       }, 3000)
-      const response = await axios.post(`${import.meta.env.VITE_API_URL}/forgot-password/forgot-verify`, { email})
+      await axios.post(`${import.meta.env.VITE_API_URL}/forgot-password/forgot-verify`, { email})
       setLinkmessage(true);
       clearTimeout(delay)
       setDelayMessage('')
-    } catch (error) {
+    } catch {
             setLinkmessage(true);
 
       //alert(error.response?.data?.message || "Login failed")

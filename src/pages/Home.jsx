@@ -10,7 +10,7 @@ const Home = () => {
   const [showPassword, setShowPassword] = useState(false)
   const [loading, setLoading] = useState(false)
   const [delayMessage, setDelayMessage] = useState('');
-  const [invalidPassword, setInvalidPassword]=useState(false);
+  const [_invalidPassword, setInvalidPassword]=useState(false);
 
   useEffect(() => {
     const verifyUser = async () => {
