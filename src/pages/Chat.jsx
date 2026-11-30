@@ -4,7 +4,7 @@ import SettingsModal from '../components/SettingsModal';
 import axios from 'axios';
 import { FiMenu, FiVideo, FiPhoneOff, FiMic, FiMicOff, FiVideoOff, FiPhone, FiPaperclip, FiTrash2, FiFile, FiDownload, FiShare2 } from 'react-icons/fi';
 import { SyncLoader } from 'react-spinners';
-import { ensureIdentityKeys, deriveSharedAesKey, encryptText, decryptText, decryptMessageList } from '../utils/e2ee';
+import { ensureIdentityKeys, deriveSharedAesKey, encryptText, decryptText, decryptMessageList, fetchPeerPublicKey } from '../utils/e2ee';
 
 const BASE_URL = import.meta.env.VITE_API_URL;
 
@@ -38,13 +38,17 @@ const Chat = ({ socket }) => {
     const setupSharedKey = async () => {
       sharedKeyRef.current = null;
       setIsE2eeReady(false);
-      if (!selectedUser?.publicKey || !userId) return;
+      if (!selectedUser?._id || !userId) return;
+
+      const peerPublicKey =
+        selectedUser.publicKey || (await fetchPeerPublicKey(selectedUser._id, BASE_URL));
+      if (!peerPublicKey) return;
 
       const keys = identityKeysRef.current || (await ensureIdentityKeys(userId, BASE_URL));
       identityKeysRef.current = keys;
       if (!keys?.privateKey) return;
 
-      const aesKey = await deriveSharedAesKey(keys.privateKey, selectedUser.publicKey);
+      const aesKey = await deriveSharedAesKey(keys.privateKey, peerPublicKey);
       if (active && aesKey) {
         sharedKeyRef.current = aesKey;
         setIsE2eeReady(true);
@@ -279,6 +283,15 @@ const Chat = ({ socket }) => {
       if (newMessage.sender === receiverId) {
         let messageToAdd = newMessage;
         if (newMessage.encrypted && newMessage.iv) {
+          if (!sharedKeyRef.current) {
+            const peerPub = await fetchPeerPublicKey(newMessage.sender, BASE_URL);
+            const keys = identityKeysRef.current || (await ensureIdentityKeys(userId, BASE_URL));
+            identityKeysRef.current = keys;
+            if (peerPub && keys?.privateKey) {
+              sharedKeyRef.current = await deriveSharedAesKey(keys.privateKey, peerPub);
+              if (sharedKeyRef.current) setIsE2eeReady(true);
+            }
+          }
           const plaintext = await decryptText(newMessage.content, newMessage.iv, sharedKeyRef.current);
           messageToAdd = { ...newMessage, content: plaintext };
         }
@@ -334,6 +347,15 @@ const Chat = ({ socket }) => {
       });
       
       const rawMessages = res.data;
+      if (!sharedKeyRef.current && rawMessages.some((m) => m.encrypted)) {
+        const peerPub = selectedUser.publicKey || (await fetchPeerPublicKey(selectedUser._id, BASE_URL));
+        const keys = identityKeysRef.current || (await ensureIdentityKeys(userId, BASE_URL));
+        identityKeysRef.current = keys;
+        if (peerPub && keys?.privateKey) {
+          sharedKeyRef.current = await deriveSharedAesKey(keys.privateKey, peerPub);
+          if (sharedKeyRef.current) setIsE2eeReady(true);
+        }
+      }
       const newMessages = sharedKeyRef.current
         ? await decryptMessageList(rawMessages, sharedKeyRef.current)
         : rawMessages;
