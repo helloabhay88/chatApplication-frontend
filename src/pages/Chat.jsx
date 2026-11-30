@@ -4,6 +4,7 @@ import SettingsModal from '../components/SettingsModal';
 import axios from 'axios';
 import { FiMenu, FiVideo, FiPhoneOff, FiMic, FiMicOff, FiVideoOff, FiPhone, FiPaperclip, FiTrash2, FiFile, FiDownload, FiShare2 } from 'react-icons/fi';
 import { SyncLoader } from 'react-spinners';
+import { ensureIdentityKeys, deriveSharedAesKey, encryptText, decryptText, decryptMessageList } from '../utils/e2ee';
 
 const BASE_URL = import.meta.env.VITE_API_URL;
 
@@ -17,6 +18,43 @@ const Chat = ({ socket }) => {
   const userId = window.localStorage.getItem('userId');
   const [currentUser, setCurrentUser] = useState(null);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [isE2eeReady, setIsE2eeReady] = useState(false);
+  const identityKeysRef = useRef(null);
+  const sharedKeyRef = useRef(null);
+
+  // Initialize E2EE identity keys and upload public key
+  useEffect(() => {
+    if (!userId) return;
+    ensureIdentityKeys(userId, BASE_URL)
+      .then((keys) => {
+        identityKeysRef.current = keys;
+      })
+      .catch((err) => console.error('E2EE key init error:', err));
+  }, [userId]);
+
+  // Derive shared AES-GCM key whenever the selected peer changes
+  useEffect(() => {
+    let active = true;
+    const setupSharedKey = async () => {
+      sharedKeyRef.current = null;
+      setIsE2eeReady(false);
+      if (!selectedUser?.publicKey || !userId) return;
+
+      const keys = identityKeysRef.current || (await ensureIdentityKeys(userId, BASE_URL));
+      identityKeysRef.current = keys;
+      if (!keys?.privateKey) return;
+
+      const aesKey = await deriveSharedAesKey(keys.privateKey, selectedUser.publicKey);
+      if (active && aesKey) {
+        sharedKeyRef.current = aesKey;
+        setIsE2eeReady(true);
+      }
+    };
+    setupSharedKey().catch((err) => console.error('E2EE derive key error:', err));
+    return () => {
+      active = false;
+    };
+  }, [selectedUser, userId]);
 
   // Ensure Socket.IO connects with httpOnly cookies when entering /chat
   useEffect(() => {
@@ -236,10 +274,15 @@ const Chat = ({ socket }) => {
     if (!socket || !userId) return;
 
     // CORRECTED LOGIC: Only add a new message if it's from the other person.
-    const handleNewMessage = (newMessage) => {
+    const handleNewMessage = async (newMessage) => {
       //console.log("New message received:", newMessage);
       if (newMessage.sender === receiverId) {
-        setMessages(prevMessages => [...prevMessages, newMessage]);
+        let messageToAdd = newMessage;
+        if (newMessage.encrypted && newMessage.iv) {
+          const plaintext = await decryptText(newMessage.content, newMessage.iv, sharedKeyRef.current);
+          messageToAdd = { ...newMessage, content: plaintext };
+        }
+        setMessages(prevMessages => [...prevMessages, messageToAdd]);
         setShouldScrollToBottom(true);
       }
     };
@@ -290,7 +333,10 @@ const Chat = ({ socket }) => {
         signal: abortControllerRef.current.signal,
       });
       
-      const newMessages = res.data;
+      const rawMessages = res.data;
+      const newMessages = sharedKeyRef.current
+        ? await decryptMessageList(rawMessages, sharedKeyRef.current)
+        : rawMessages;
       
       // Update hasMoreMessages based on the number of messages returned
       if (newMessages.length < messagesLimit) {
@@ -528,15 +574,28 @@ const Chat = ({ socket }) => {
         pending: true
       };
       
-      // Add the temporary message to the UI
+      // Add the temporary message (plaintext) to the UI
       setMessages(prev => [...prev, tempMessage]);
       setShouldScrollToBottom(true);
+
+      let socketPayload = { senderId: userId, receiverId, content: messageContent, messageType: 'text' };
+      if (sharedKeyRef.current) {
+        const { ciphertext, iv } = await encryptText(messageContent, sharedKeyRef.current);
+        socketPayload = {
+          senderId: userId,
+          receiverId,
+          content: ciphertext,
+          iv,
+          encrypted: true,
+          messageType: 'text',
+        };
+      }
       
       // Fire the socket event for sending the message
-      socket.emit('sendMessage', { senderId: userId, receiverId, content: messageContent, messageType: 'text' }, (response) => {
+      socket.emit('sendMessage', socketPayload, (response) => {
         if (response && response.success) {
           setMessages(prev =>
-            prev.map(msg => msg._id === tempId ? response.message : msg)
+            prev.map(msg => msg._id === tempId ? { ...response.message, content: messageContent } : msg)
           );
         } else {
           console.error('Error sending message via socket:', response?.error);
@@ -941,6 +1000,11 @@ const Chat = ({ socket }) => {
                   <span className={`ml-2 text-sm ${isReceiverOnline ? 'text-green-400' : 'text-gray-400'}`}>
                     ● {isReceiverOnline ? 'online' : 'offline'}
                   </span>
+                  {isE2eeReady && (
+                    <span className='ml-2 text-xs text-emerald-400 font-normal' title='End-to-End Encrypted'>
+                      🔒 E2EE
+                    </span>
+                  )}
                 </h2>
                 <div className="flex gap-2">
                   {isReceiverOnline && (
