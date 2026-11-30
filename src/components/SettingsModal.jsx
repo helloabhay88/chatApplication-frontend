@@ -73,7 +73,6 @@ const SettingsModal = ({ isOpen, onClose, handleLogout, onProfileUpdate, current
           formData,
           {
             headers: {
-              'Authorization': `Bearer ${localStorage.getItem('chat-token')}`,
               'Content-Type': 'multipart/form-data',
             },
           }
@@ -111,7 +110,6 @@ const SettingsModal = ({ isOpen, onClose, handleLogout, onProfileUpdate, current
           formData,
           {
             headers: {
-              'Authorization': `Bearer ${localStorage.getItem('chat-token')}`,
               'Content-Type': 'multipart/form-data',
             },
           }
@@ -156,7 +154,6 @@ const SettingsModal = ({ isOpen, onClose, handleLogout, onProfileUpdate, current
         formData,
         {
           headers: {
-            'Authorization': `Bearer ${localStorage.getItem('chat-token')}`,
             'Content-Type': 'multipart/form-data',
           },
         }

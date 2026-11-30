@@ -40,11 +40,7 @@ const Sidebar = ({ socket, onSelectUser, setReceiverId, setMessages, activeRecei
   useEffect(() => {
     const fetchUser = async () => {
       try {
-        const users = await axios.get(`${import.meta.env.VITE_API_URL}/chat/users`, {
-          headers: {
-            'Authorization': `Bearer ${localStorage.getItem('chat-token')}`
-          }
-        })
+        const users = await axios.get(`${import.meta.env.VITE_API_URL}/chat/users`)
         setUsers(users.data.users)
         setFilterUsers(users.data.users)
       } catch (error) {
