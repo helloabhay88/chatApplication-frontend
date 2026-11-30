@@ -132,6 +132,17 @@ export async function decryptText(ciphertext, iv, aesKey) {
   }
 }
 
+export async function fetchPeerPublicKey(peerId, apiBaseUrl) {
+  if (!peerId) return '';
+  try {
+    const res = await axios.get(`${apiBaseUrl}/chat/users`);
+    const peer = res.data?.users?.find((u) => u._id === peerId);
+    return peer?.publicKey || '';
+  } catch {
+    return '';
+  }
+}
+
 export async function decryptMessageList(messages, aesKey) {
   return Promise.all(
     messages.map(async (msg) => {
